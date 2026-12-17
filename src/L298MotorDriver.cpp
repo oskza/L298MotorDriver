@@ -1,4 +1,5 @@
 #include "L298MotorDriver.h"
+#include <Arduino.h>
 #include <driver/ledc.h>
 #include <driver/gpio.h>
 
@@ -15,27 +16,27 @@ L298MotorDriver::L298MotorDriver(
     _output(0),
     _initialized(false) {}
 
-void L298MotorDriver::_applyCoast() {
+void L298MotorDriver::applyCoast() {
     digitalWrite(_in1Pin, LOW);
     digitalWrite(_in2Pin, LOW);
 }
 
-void L298MotorDriver::_applyBrake() {
+void L298MotorDriver::applyBrake() {
     digitalWrite(_in1Pin, HIGH);
     digitalWrite(_in2Pin, HIGH);
 }
 
-void L298MotorDriver::_applyForward() {
+void L298MotorDriver::applyForward() {
     digitalWrite(_in1Pin, HIGH);
     digitalWrite(_in2Pin, LOW);
 }
 
-void L298MotorDriver::_applyReverse() {
+void L298MotorDriver::applyReverse() {
     digitalWrite(_in1Pin, LOW);
     digitalWrite(_in2Pin, HIGH);
 }
 
-bool L298MotorDriver::_validateConfig() const {
+bool L298MotorDriver::validateConfig() const {
     if (_pwmChannel >= LEDC_CHANNEL_MAX * LEDC_SPEED_MODE_MAX)
         return false;
     const uint8_t pins[]{_pwmPin, _in1Pin, _in2Pin};
@@ -46,7 +47,7 @@ bool L298MotorDriver::_validateConfig() const {
     return _pwmPin != _in1Pin && _pwmPin != _in2Pin && _in1Pin != _in2Pin;
 }
 
-bool L298MotorDriver::_configurePwm(uint32_t frequency) {
+bool L298MotorDriver::configurePwm(uint32_t frequency) {
     if (frequency == 0
             || ledcSetup(_pwmChannel, frequency, PWM_RESOLUTION_BITS) == 0)
         return false;
@@ -61,7 +62,7 @@ bool L298MotorDriver::_configurePwm(uint32_t frequency) {
     return ledc_channel_config(&channelConfig) == ESP_OK;
 }
 
-void L298MotorDriver::_disablePwm() {
+void L298MotorDriver::disablePwm() {
     ledc_stop(
         static_cast<ledc_mode_t>(_pwmChannel / 8),
         static_cast<ledc_channel_t>(_pwmChannel % 8),
@@ -70,27 +71,27 @@ void L298MotorDriver::_disablePwm() {
 }
 
 bool L298MotorDriver::begin(uint32_t pwmFrequency) {
-    if (!_validateConfig())
+    if (!validateConfig())
         return false;
     if (_initialized)
-        _disablePwm();
+        disablePwm();
     _initialized = false;
     pinMode(_pwmPin, OUTPUT);
     digitalWrite(_pwmPin, LOW);
     pinMode(_in1Pin, OUTPUT);
     pinMode(_in2Pin, OUTPUT);
-    _applyCoast();
+    applyCoast();
     _mode = Mode::COAST;
     _output = 0;
-    _initialized = _configurePwm(pwmFrequency);
+    _initialized = configurePwm(pwmFrequency);
     return _initialized;
 }
 
 void L298MotorDriver::coast() {
     if (!_initialized || _mode == Mode::COAST)
         return;
-    _disablePwm();
-    _applyCoast();
+    disablePwm();
+    applyCoast();
     _output = 0;
     _mode = Mode::COAST;
 }
@@ -98,16 +99,12 @@ void L298MotorDriver::coast() {
 void L298MotorDriver::brake() {
     if (!_initialized || _mode == Mode::BRAKE)
         return;
-    _disablePwm();
-    _applyBrake();
+    disablePwm();
+    applyBrake();
     ledcWrite(_pwmChannel, MAX_PWM);
     _output = 0;
     _mode = Mode::BRAKE;
 }
-
-L298MotorDriver::Mode L298MotorDriver::getMode() const { return _mode; }
-
-int16_t L298MotorDriver::getOutput() const { return _output; }
 
 void L298MotorDriver::setOutput(int16_t output) {
     if (!_initialized)
@@ -120,13 +117,17 @@ void L298MotorDriver::setOutput(int16_t output) {
     if (_mode == Mode::DRIVE && _output == output)
         return;
     if (_mode != Mode::DRIVE || (_output > 0) != (output > 0)) {
-        _disablePwm();
+        disablePwm();
         if (output > 0)
-            _applyForward();
+            applyForward();
         else
-            _applyReverse();
+            applyReverse();
     }
     ledcWrite(_pwmChannel, static_cast<uint8_t>(abs(output)));
     _output = output;
     _mode = Mode::DRIVE;
 }
+
+L298MotorDriver::Mode L298MotorDriver::getMode() const { return _mode; }
+
+int16_t L298MotorDriver::getOutput() const { return _output; }

@@ -1,6 +1,6 @@
 #ifndef L298_MOTOR_DRIVER_H
 #define L298_MOTOR_DRIVER_H
-#include <Arduino.h>
+#include <stdint.h>
 
 class L298MotorDriver {
 public:
@@ -21,15 +21,15 @@ public:
     L298MotorDriver &operator=(const L298MotorDriver &) = delete;
     L298MotorDriver(L298MotorDriver &&) = delete;
     L298MotorDriver &operator=(L298MotorDriver &&) = delete;
-    bool begin(uint32_t pwmFrequency = 1000);
+    bool begin(uint32_t pwmFrequency);
     void coast();
     void brake();
-    Mode getMode() const;
-    int16_t getOutput() const;
     /**
      * @param output Signed PWM value in the range [-255, 255]. Negative values indicate reverse direction, positive values indicate forward direction and zero indicates coasting.
      */
     void setOutput(int16_t output);
+    Mode getMode() const;
+    int16_t getOutput() const;
 private:
     uint8_t _pwmPin;
     uint8_t _in1Pin;
@@ -38,12 +38,12 @@ private:
     Mode _mode;
     int16_t _output;
     bool _initialized;
-    void _applyCoast();
-    void _applyBrake();
-    void _applyForward();
-    void _applyReverse();
-    bool _validateConfig() const;
-    bool _configurePwm(uint32_t frequency);
-    void _disablePwm();
+    void applyCoast();
+    void applyBrake();
+    void applyForward();
+    void applyReverse();
+    bool validateConfig() const;
+    bool configurePwm(uint32_t frequency);
+    void disablePwm();
 };
 #endif
